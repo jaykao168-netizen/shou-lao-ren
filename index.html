@@ -159,9 +159,12 @@ input::placeholder,textarea::placeholder{color:#8a97a8}
 input:focus,textarea:focus{border-color:#1e3a5f;outline:2px solid rgba(30,58,95,.25)}
 .err{font-size:14px;color:#b5341f;margin:.4rem 0 0}
 .msg{border-radius:.75rem;padding:.85rem 1rem;font-size:14px;line-height:1.7;margin:0}
-.msg-error{background:rgba(198,58,42,.12);color:#a93226}
 .msg-ok{background:rgba(216,192,138,.22);color:#7a5c14;font-weight:700}
-.msg a{font-weight:700}
+.msg-err{background:rgba(198,58,42,.1);color:#9c2b1d;font-weight:700}
+.msg-err a{color:#9c2b1d}
+.honeypot{position:absolute;left:-9999px;width:1px;height:1px;opacity:0;overflow:hidden}
+.form-note{font-size:14px;color:#5d6d84;line-height:1.7;margin:0}
+.form-note a{font-weight:700;color:#1e3a5f}
 button.submit{min-height:52px;border:0;border-radius:999px;background:#c63a2a;color:#fff;padding:.9rem 2.5rem;font-size:1rem;font-weight:900;font-family:inherit;cursor:pointer;justify-self:stretch}
 @media(min-width:640px){button.submit{justify-self:start}}
 button.submit:disabled{opacity:.6;cursor:wait}
@@ -395,32 +398,34 @@ footer{border-top:1px solid #ddd0ae;background:#1e3a5f;color:#fdf8ec}
         <h3 class="serif">加盟合作表單</h3>
         <p>留下資料，我們會盡快與你聯絡。以下欄位都要填寫。</p>
         <form id="franchise-form" novalidate>
+          <input type="checkbox" name="botcheck" id="f-botcheck" class="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
           <div class="form-row">
             <div>
               <label for="f-name">姓名 <span class="req">*</span></label>
-              <input id="f-name" name="姓名" type="text" placeholder="例如：王小明" autocomplete="name">
+              <input id="f-name" name="name" type="text" placeholder="例如：王小明" autocomplete="name">
               <p class="err" id="err-name" role="alert" hidden></p>
             </div>
             <div>
               <label for="f-phone">電話 <span class="req">*</span></label>
-              <input id="f-phone" name="電話" type="tel" placeholder="例如：0912-345-678" autocomplete="tel">
+              <input id="f-phone" name="phone" type="tel" placeholder="例如：0912-345-678" autocomplete="tel">
               <p class="err" id="err-phone" role="alert" hidden></p>
             </div>
           </div>
           <div>
             <label for="f-location">加盟或合作地點 <span class="req">*</span></label>
-            <input id="f-location" name="加盟或合作地點" type="text" placeholder="例如：台南市東區、高雄市左營區">
+            <input id="f-location" name="location" type="text" placeholder="例如：台南市東區、高雄市左營區">
             <p class="err" id="err-location" role="alert" hidden></p>
           </div>
           <div>
             <label for="f-content">合作內容 <span class="req">*</span></label>
-            <textarea id="f-content" name="合作內容" rows="4" placeholder="想加盟開店、提供店面，或其他合作想法，都可以寫在這裡。"></textarea>
+            <textarea id="f-content" name="message" rows="4" placeholder="想加盟開店、提供店面，或其他合作想法，都可以寫在這裡。"></textarea>
             <p class="err" id="err-content" role="alert" hidden></p>
           </div>
-          <input type="text" id="f-honey" name="_honey" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none">
-          <p class="msg msg-error" id="form-error" role="alert" hidden></p>
           <p class="msg msg-ok" id="form-ok" role="status" hidden></p>
+          <p class="msg msg-err" id="form-err" role="alert" hidden></p>
           <button class="submit" id="form-submit" type="submit">送出加盟合作資料</button>
+          <p class="form-note">填好後按送出即可，我們收到會盡快與你聯絡。</p>
+          <p class="form-note">也可以直接來電分店洽詢加盟：台南海佃店 <a href="tel:+88663584811">06-3584811</a>。</p>
         </form>
       </div>
     </div>
@@ -589,27 +594,26 @@ function renderTabs(activeId) {
 renderTabs("all");
 renderMenu("all");
 
-/* 加盟表單：透過 FormSubmit 寄到公開收件信箱 zjzj@muse.ai，再由助理轉寄老闆。
-   老闆私人信箱不寫在頁面任何地方。 */
-var FORM_ENDPOINT = "https://formsubmit.co/ajax/zjzj@muse.ai";
-
+/* 加盟表單：直接送出到 Web3Forms，資料寄到助理信箱再轉寄老闆。
+   不開啟客人的信箱；老闆私人信箱不寫在頁面任何地方。
+   access_key 為公開表單金鑰，可放前端。 */
 document.getElementById("franchise-form").addEventListener("submit", function (e) {
   e.preventDefault();
+  var form = e.target;
   var name = document.getElementById("f-name").value.trim();
   var phone = document.getElementById("f-phone").value.trim();
-  var location = document.getElementById("f-location").value.trim();
+  var loc = document.getElementById("f-location").value.trim();
   var content = document.getElementById("f-content").value.trim();
-  var honey = document.getElementById("f-honey").value;
-  var errBox = document.getElementById("form-error");
   var okBox = document.getElementById("form-ok");
-  var btn = document.getElementById("form-submit");
-  errBox.hidden = true;
+  var errBox = document.getElementById("form-err");
+  var submitBtn = document.getElementById("form-submit");
   okBox.hidden = true;
+  errBox.hidden = true;
 
   var errors = {};
   if (!name) errors.name = "請填寫姓名";
   if (phone.replace(/[^0-9]/g, "").length < 8) errors.phone = "請填寫正確的聯絡電話";
-  if (!location) errors.location = "請填寫加盟或合作地點";
+  if (!loc) errors.location = "請填寫加盟或合作地點";
   if (!content) errors.content = "請填寫合作內容";
   ["name", "phone", "location", "content"].forEach(function (k) {
     var p = document.getElementById("err-" + k);
@@ -617,68 +621,53 @@ document.getElementById("franchise-form").addEventListener("submit", function (e
     else { p.textContent = ""; p.hidden = true; }
   });
   if (Object.keys(errors).length > 0) return;
-  if (honey) return;
+  if (submitBtn.disabled) return;
 
-  btn.disabled = true;
-  btn.textContent = "送出中…";
+  submitBtn.disabled = true;
+  submitBtn.textContent = "送出中…";
 
-  function fallback() {
-    var subject = encodeURIComponent("壽老人制丼所加盟合作申請");
-    var body = encodeURIComponent(
-      "姓名：" + name + "\n電話：" + phone +
-      "\n加盟或合作地點：" + location + "\n合作內容：" + content
-    );
+  function showError() {
     errBox.innerHTML = "";
-    errBox.appendChild(document.createTextNode("線上送出暫時失敗，你填的資料還在表單裡。可以改用信箱寄送（"));
-    var a = document.createElement("a");
-    a.href = "mailto:zjzj@muse.ai?subject=" + subject + "&body=" + body;
-    a.textContent = "點此用信箱寄出";
-    errBox.appendChild(a);
-    errBox.appendChild(document.createTextNode("），或直接來電分店洽詢加盟：台南海佃店 "));
-    var t = document.createElement("a");
-    t.href = "tel:+88663584811";
-    t.textContent = "06-3584811";
-    errBox.appendChild(t);
-    errBox.appendChild(document.createTextNode("。"));
+    errBox.appendChild(document.createTextNode("送出失敗，請稍後再試一次，或直接來電台南海佃店洽詢加盟："));
+    var tel = document.createElement("a");
+    tel.href = "tel:+88663584811";
+    tel.textContent = "06-3584811";
+    errBox.appendChild(tel);
+    errBox.appendChild(document.createTextNode("。你填的資料還在，不用重填。"));
     errBox.hidden = false;
   }
+  function restoreBtn() {
+    submitBtn.disabled = false;
+    submitBtn.textContent = "送出加盟合作資料";
+  }
 
-  var controller = ("AbortController" in window) ? new AbortController() : null;
-  var timer = controller ? setTimeout(function () { controller.abort(); }, 15000) : null;
-
-  fetch(FORM_ENDPOINT, {
+  fetch("https://api.web3forms.com/submit", {
     method: "POST",
     headers: { "Content-Type": "application/json", "Accept": "application/json" },
-    signal: controller ? controller.signal : undefined,
     body: JSON.stringify({
-      "_subject": "壽老人制丼所加盟合作申請",
-      "_template": "table",
-      "_captcha": "false",
-      "姓名": name,
-      "電話": phone,
-      "加盟或合作地點": location,
-      "合作內容": content
+      access_key: "550f271b-98e8-40ea-b9e9-7e923db6f97a",
+      subject: "壽老人制丼所加盟合作申請",
+      from_name: "壽老人制丼所官網",
+      name: name,
+      phone: phone,
+      location: loc,
+      message: content,
+      botcheck: document.getElementById("f-botcheck").checked
     })
   }).then(function (res) {
     return res.json().catch(function () { return {}; }).then(function (data) {
-      var ok = res.ok && (data.success === true || data.success === "true");
-      if (ok) {
-        okBox.textContent = "✓ 已收到你的資料，謝謝！我們會盡快與你聯絡。";
+      if (res.ok && data && data.success === true) {
+        form.reset();
+        okBox.textContent = "已收到你的加盟合作資料，我們會盡快與你聯絡。";
         okBox.hidden = false;
-        document.getElementById("f-name").value = "";
-        document.getElementById("f-phone").value = "";
-        document.getElementById("f-location").value = "";
-        document.getElementById("f-content").value = "";
       } else {
-        fallback();
+        showError();
       }
+      restoreBtn();
     });
   }).catch(function () {
-    fallback();
-  }).then(function () {
-    if (timer) clearTimeout(timer);
-    btn.disabled = false;
-    btn.textContent = "送出加盟合作資料";
+    showError();
+    restoreBtn();
   });
 });
 </script>
